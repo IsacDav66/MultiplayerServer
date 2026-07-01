@@ -20,30 +20,26 @@ const pool = new Pool({
 
 // Endpoint para recibir las estadísticas desde Unity
 app.post('/guardar-stats', async (req, res) => {
-    const { uid, victorias, derrotas, dado, recibido } = req.body;
+  const { uid, victorias, derrotas, dado, recibido } = req.body;
+  
+  try {
+    // Si es registro, victorias/derrotas/daño serán 0 y el INSERT funcionará.
+    // Si es fin de partida, el ON CONFLICT hará el incremento.
+    const query = `
+      INSERT INTO usuarios (uid, victorias, derrotas, dano_dado, dano_recibido)
+      VALUES ($1, $2, $3, $4, $5)
+      ON CONFLICT (uid) DO UPDATE 
+      SET victorias = usuarios.victorias + EXCLUDED.victorias,
+          derrotas = usuarios.derrotas + EXCLUDED.derrotas,
+          dano_dado = usuarios.dano_dado + EXCLUDED.dano_dado,
+          dano_recibido = usuarios.dano_recibido + EXCLUDED.dano_recibido`;
     
-    if (!uid) {
-        return res.status(400).send("Falta el UID");
-    }
-
-    try {
-        const query = `
-            INSERT INTO usuarios (uid, victorias, derrotas, dano_dado, dano_recibido)
-            VALUES ($1, $2, $3, $4, $5)
-            ON CONFLICT (uid) DO UPDATE 
-            SET victorias = usuarios.victorias + $2,
-                derrotas = usuarios.derrotas + $3,
-                dano_dado = usuarios.dano_dado + $4,
-                dano_recibido = usuarios.dano_recibido + $5`;
-        
-        await pool.query(query, [uid, victorias, derrotas, dado, recibido]);
-        
-        console.log(`[ÉXITO] Stats actualizadas para UID: ${uid}`);
-        res.status(200).send('Stats guardadas correctamente');
-    } catch (err) {
-        console.error("[ERROR BD]", err);
-        res.status(500).send(err.message);
-    }
+    await pool.query(query, [uid, victorias, derrotas, dado, recibido]);
+    res.status(200).send('Stats procesadas');
+  } catch (err) {
+    console.error(err);
+    res.status(500).send(err.message);
+  }
 });
 
 // Verificar conexión al iniciar
